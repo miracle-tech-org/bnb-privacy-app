@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment files: these hold secrets (MongoDB URI etc.). Keep .env.example tracked.
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test coverage
+coverage/
+
+# Local MongoDB data, if you run mongod with a dbpath inside this folder
+data/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
