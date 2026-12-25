@@ -5,6 +5,7 @@ import { Employer } from './pages/Employer.jsx'
 import { Employee } from './pages/Employee.jsx'
 import { Auditor } from './pages/Auditor.jsx'
 import { Wallet } from './pages/Wallet.jsx'
+import { Explorer } from './pages/Explorer.jsx'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="employee" element={<Employee />} />
         <Route path="auditor" element={<Auditor />} />
         <Route path="wallet" element={<Wallet />} />
+        <Route path="explorer" element={<Explorer />} />
         <Route path="dashboard" element={<Navigate to="/wallet" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

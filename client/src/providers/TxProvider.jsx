@@ -44,8 +44,9 @@ export function TxProvider({ children }) {
         update(id, { text: 'Waiting for the network…', hash })
         const receipt = await publicClient.waitForTransactionReceipt({ hash })
         if (receipt.status !== 'success') throw new Error('The transaction failed on-chain.')
-        if (action && hasAuthToken()) api.recordTransaction(hash, action).catch(() => {})
         update(id, { text: 'Confirmed. Refreshing…' })
+        // Log it before refreshing, so the activity list includes it. Best effort: never blocks on failure.
+        if (action && hasAuthToken()) await api.recordTransaction(hash, action).catch(() => {})
         await queryClient.invalidateQueries()
         // "Done" only once the screen shows the new on-chain state
         update(id, { status: 'success', text: 'Done' })

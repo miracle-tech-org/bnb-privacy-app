@@ -234,3 +234,21 @@ select option { color: #111; }
 .toast-head { display: flex; gap: 0.5rem; align-items: center; }
 .toast-head strong { flex: 1; }
 .toast-text { font-size: 0.9rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
+
+/* Explorer */
+.explorer-search input { min-width: 22rem; }
+.explorer-table td { white-space: nowrap; }
+.explorer-table a,
+.addr-link { text-decoration: none; }
+.explorer-table a:hover,
+.addr-link:hover { text-decoration: underline; }
+.addr-name { font-weight: 600; font-size: 0.9em; }
+.kv th { width: 13rem; text-transform: none; letter-spacing: 0; font-size: 0.85rem; vertical-align: top; }
+.wrap { overflow-wrap: anywhere; word-break: break-all; }
+.badge-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.events .event { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.events .event:last-child { border-bottom: 0; }
+.event-args { margin: 0.25rem 0 0 1rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.card { overflow-x: auto; }
+.zama-events { margin-top: 0.75rem; }
+.zama-events summary { cursor: pointer; }

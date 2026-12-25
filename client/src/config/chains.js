@@ -7,6 +7,7 @@ import { env } from './env.js'
 export const isLocal = env.chainId === hardhat.id
 export const targetChain = isLocal ? hardhat : bscTestnet
 
+/** Where to look at a transaction: our built-in explorer locally, BscScan on testnet. */
 export function explorerTxUrl(hash) {
-  return isLocal ? null : `https://testnet.bscscan.com/tx/${hash}`
+  return isLocal ? `/explorer?tx=${hash}` : `https://testnet.bscscan.com/tx/${hash}`
 }

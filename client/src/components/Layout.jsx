@@ -13,6 +13,7 @@ export function Layout() {
           <NavLink to="/employee">My pay</NavLink>
           <NavLink to="/auditor">Audit</NavLink>
           <NavLink to="/wallet">Wallet</NavLink>
+          <NavLink to="/explorer">Explorer</NavLink>
         </nav>
         {/* Shows connect, sign-in, wrong-network warning, balance and account menu */}
         <ConnectButton chainStatus="icon" showBalance={{ smallScreen: false, largeScreen: true }} />
