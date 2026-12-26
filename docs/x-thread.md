@@ -6,7 +6,7 @@ Fill in the links before posting.
 ---
 
 **1/**
-Payroll on a public blockchain has one huge problem: everyone can see every salary.
+Payroll on a public blockchain has one big problem: everyone sees every salary.
 
 We built BNB Privacy, confidential payroll on @BNBCHAIN using @zama_fhe's FHE. Salaries and payments stay encrypted
 on-chain, and the contract still pays everyone.
@@ -61,7 +61,7 @@ Stack:
 
 **8/**
 Try it on BSC testnet: https://bnbprivacy.store
-Code: https://github.com/miracle-tech-org/bnb-privacy-hackathon
+Code: https://github.com/miracle-tech-org/bnb-privacy-app
 Video: [link]
 
 Next: wrap real stablecoins into confidential tokens and go to BNB mainnet.

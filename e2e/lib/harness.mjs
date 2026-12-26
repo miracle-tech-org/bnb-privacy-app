@@ -7,7 +7,7 @@
 // for any network but the active one. So these demos catch network-handling bugs a real user would hit.
 
 import { chromium } from 'playwright';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createWalletClient, http } from 'viem';
 import { bscTestnet, hardhat } from 'viem/chains';
@@ -152,6 +152,10 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
   );
 
   const page = await context.newPage();
+  // Seconds since the video started, per step: lets a video editor cut the recording into scenes
+  const videoStart = Date.now();
+  const timings = [];
+  const now = () => (Date.now() - videoStart) / 1000;
   const consoleErrors = [];
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
@@ -179,6 +183,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
     stepNo++;
     const label = `${stepNo}. ${title}`;
     const file = (suffix = '') => join(shotDir, `${name}-${String(stepNo).padStart(2, '0')}${suffix}.png`);
+    const start = now();
     try {
       await caption(label);
       await page.waitForTimeout(700);
@@ -187,6 +192,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
       await page.waitForTimeout(1600);
       await page.screenshot({ path: file() });
       results.push({ step: label, ok: true, detail });
+      timings.push({ step: stepNo, title, detail, start, end: now() });
       console.log(`PASS  ${label}${detail ? ` → ${detail}` : ''}`);
     } catch (err) {
       await page.screenshot({ path: file('-FAILED') }).catch(() => {});
@@ -220,6 +226,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
     await browser.close();
     const finalVideo = join(outDir, 'videos', `${name}.webm`);
     await rename(await video.path(), finalVideo);
+    await writeFile(join(outDir, 'videos', `${name}.timings.json`), JSON.stringify(timings, null, 2));
     await rm(videoDir, { recursive: true, force: true });
     console.log(`\n${passed}/${results.length} passed`);
     console.log('Video:', finalVideo);
