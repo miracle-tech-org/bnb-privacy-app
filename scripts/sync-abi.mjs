@@ -39,7 +39,14 @@ for (const sol of sourceDirs.filter((d) => d.endsWith('.sol'))) {
 console.log(`Synced ${count} ABI(s)`);
 
 // ---- Deployed addresses, per chain id
-const deployments = {};
+// Start from the committed file so chains deployed elsewhere (e.g. BSC testnet from a laptop) survive a
+// build on a machine without their ignition folder; each chain found below replaces its own entry.
+let deployments = {};
+try {
+  deployments = JSON.parse(await readFile(join(outDir, 'deployments.json'), 'utf8'));
+} catch {
+  /* first sync */
+}
 let chains = [];
 try {
   chains = (await readdir(deploymentsDir)).filter((d) => d.startsWith('chain-'));

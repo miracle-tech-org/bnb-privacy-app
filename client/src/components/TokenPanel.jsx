@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi'
+import { useAccount, usePublicClient, useReadContract } from 'wagmi'
+import { useWrite } from '../lib/wallet.js'
 import { isAddress } from 'viem'
 import { explorerTxUrl, targetChain } from '../config/chains.js'
 import { TOKEN, tokenAbi } from '../config/contracts.js'
@@ -15,7 +16,7 @@ const chainId = targetChain.id
 export function TokenPanel() {
   const { address } = useAccount()
   const publicClient = usePublicClient({ chainId })
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const { run } = useTx()
   const { reveal } = useDecrypt()
   const balance = useReadContract({ address: TOKEN, abi: tokenAbi, functionName: 'balanceOf', args: [address], chainId })

@@ -6,6 +6,7 @@ import { targetChain } from '../config/chains.js'
 import { PAYROLL, TOKEN } from '../config/contracts.js'
 import { decryptHandles, hasPermit } from '../lib/fhevm.js'
 import { friendlyError } from '../lib/errors.js'
+import { ensureChain } from '../lib/wallet.js'
 
 // Decrypted values, kept in memory for this account only (cleared on account switch, never stored).
 // handle → bigint. A zero handle means "never set", which is shown as 0 without asking the network.
@@ -45,6 +46,8 @@ export function DecryptProvider({ children }) {
         unique.filter((h) => h === zeroHash).forEach((h) => mine.map.set(h, 0n))
         const todo = unique.filter((h) => !mine.map.has(h))
         if (todo.length) {
+          // The permit is signed for the app's network: the wallet must be on it
+          await ensureChain(config)
           // Fresh wallet client for THIS account (a cached one can lag behind an account switch)
           const walletClient = await getWalletClient(config, { chainId: targetChain.id, account: owner })
           const clear = await decryptHandles({

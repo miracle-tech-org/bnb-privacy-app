@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ConnectButton } from '@rainbow-me/rainbowkit'
+import { WalletGuard } from './WalletGuard.jsx'
 
 export function Layout() {
   return (
@@ -18,6 +19,7 @@ export function Layout() {
         {/* Shows connect, sign-in, wrong-network warning, balance and account menu */}
         <ConnectButton chainStatus="icon" showBalance={{ smallScreen: false, largeScreen: true }} />
       </header>
+      <WalletGuard />
       <main className="main">
         <Outlet />
       </main>

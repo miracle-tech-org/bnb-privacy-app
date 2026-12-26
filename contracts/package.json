@@ -31,7 +31,7 @@
   "scripts": {
     "build:ts": "tsc --project tsconfig.json --noEmit",
     "chain": "hardhat node --network hardhatMainnet",
-    "clean": "rimraf ./artifacts ./cache ./coverage ./dist ./ignition/deployments ./*.tsbuildinfo",
+    "clean": "rimraf --glob ./artifacts ./cache ./coverage ./dist ./ignition/deployments ./*.tsbuildinfo",
     "compile": "hardhat build",
     "lint": "npm run lint:ts && npm run prettier:check",
     "lint:ts": "eslint .",

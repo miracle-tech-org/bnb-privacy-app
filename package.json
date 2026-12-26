@@ -22,7 +22,8 @@
     "e2e:transfer": "node e2e/transfer-demo.mjs",
     "e2e:bsc": "node e2e/payroll-demo.mjs --chain 97",
     "contracts:verify:testnet": "npm run verify:bscTestnet --prefix contracts",
-    "e2e:payroll": "node e2e/payroll-demo.mjs"
+    "e2e:payroll": "node e2e/payroll-demo.mjs",
+    "e2e:network": "node e2e/wallet-network.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

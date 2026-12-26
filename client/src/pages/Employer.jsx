@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAccount, useBalance, usePublicClient, useReadContract, useReadContracts, useWriteContract } from 'wagmi'
+import { useAccount, useBalance, usePublicClient, useReadContract, useReadContracts } from 'wagmi'
+import { useWrite } from '../lib/wallet.js'
 import { isAddress, formatEther, zeroAddress, zeroHash } from 'viem'
 import { targetChain } from '../config/chains.js'
 import { FROM_BLOCK, PAYROLL, PAYROLL_BATCH, TOKEN, payrollAbi, tokenAbi } from '../config/contracts.js'
@@ -61,7 +62,7 @@ function CompanyOption({ id }) {
 
 function CreateCompany({ onCreated, onCancel }) {
   const { run } = useTx()
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const [name, setName] = useState('')
 
   async function submit(e) {
@@ -236,7 +237,7 @@ function SetupChecklist({ steps }) {
 
 function ClaimTokens() {
   const { run } = useTx()
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   return (
     <button
       className="small-btn"
@@ -251,7 +252,7 @@ function ClaimTokens() {
 
 function Authorize() {
   const { run } = useTx()
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   return (
     <>
       <p className="small muted">Lets the payroll contract pay your staff from your cUSD balance, for one year. You can revoke it any time.</p>
@@ -282,7 +283,7 @@ function EmployeeRow({ companyId, employee }) {
   const { run } = useTx()
   const { address } = useAccount()
   const publicClient = usePublicClient({ chainId })
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const [editing, setEditing] = useState(false)
   const [salary, setSalary] = useState('')
   const [error, setError] = useState(null)
@@ -373,7 +374,7 @@ function AddEmployee({ companyId, address }) {
   const { run } = useTx()
   const queryClient = useQueryClient()
   const publicClient = usePublicClient({ chainId })
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const [form, setForm] = useState({ who: '', name: '', role: '', salary: '' })
   const [error, setError] = useState(null)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -431,7 +432,7 @@ function AddEmployee({ companyId, address }) {
 
 function RunPayroll({ companyId, staffCount, authorized, lastRunAt, runCount }) {
   const { run } = useTx()
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const [progress, setProgress] = useState(null)
   const batches = Math.ceil(staffCount / PAYROLL_BATCH)
 
@@ -470,7 +471,7 @@ function RunPayroll({ companyId, staffCount, authorized, lastRunAt, runCount }) 
 
 function AuditorSettings({ companyId, current }) {
   const { run } = useTx()
-  const { writeContractAsync } = useWriteContract()
+  const writeContractAsync = useWrite()
   const [who, setWho] = useState('')
   const hasAuditor = current && current !== zeroAddress
 

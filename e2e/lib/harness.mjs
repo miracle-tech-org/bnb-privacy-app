@@ -1,6 +1,10 @@
 // Shared Playwright harness for the e2e demos: a test wallet injected into the page (EIP-1193 + EIP-6963)
 // whose signing happens here in Node with viem, so every transaction, sign-in and decryption permit is
 // really signed, exactly as MetaMask would. Plus captions, steps with screenshots, and video handling.
+//
+// The wallet is deliberately as strict as MetaMask: it starts on Ethereum mainnet, doesn't know the app's
+// network until the app adds it (error 4902), and refuses to send a transaction or sign typed data
+// for any network but the active one. So these demos catch network-handling bugs a real user would hit.
 
 import { chromium } from 'playwright';
 import { mkdir, rename, rm } from 'node:fs/promises';
@@ -10,7 +14,7 @@ import { bscTestnet, hardhat } from 'viem/chains';
 
 export const CHAINS = { 31337: hardhat, 97: bscTestnet };
 
-export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardhat }) {
+export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardhat, startChainId = 1 }) {
   const videoDir = join(outDir, 'videos', `tmp-${name}`);
   const shotDir = join(outDir, 'screenshots');
   await rm(videoDir, { recursive: true, force: true });
@@ -44,11 +48,20 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
   });
 
   await context.addInitScript(
-    ({ address, rpcUrl, chainId }) => {
+    ({ address, rpcUrl, chainId, startChainId }) => {
       const listeners = {};
       let id = 0;
       let approved = false; // like a real wallet: no accounts until the user approves
+      let active = startChainId; // the network the wallet is on
+      const known = new Set([1, startChainId]); // networks the wallet knows (MetaMask: Ethereum + added ones)
+      const hex = (n) => '0x' + n.toString(16);
       const emit = (event, data) => (listeners[event] ?? []).forEach((fn) => fn(data));
+      const fail = (code, message) => Object.assign(new Error(message), { code });
+      const activate = (next) => {
+        if (next === active) return;
+        active = next;
+        emit('chainChanged', hex(next));
+      };
       const provider = {
         async request({ method, params }) {
           switch (method) {
@@ -58,17 +71,35 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
             case 'eth_accounts':
               return approved ? [address] : [];
             case 'eth_chainId':
-              return '0x' + chainId.toString(16);
+              return hex(active);
             case 'net_version':
-              return String(chainId);
-            case 'wallet_switchEthereumChain':
-            case 'wallet_addEthereumChain':
+              return String(active);
+            case 'wallet_switchEthereumChain': {
+              const next = Number(params[0].chainId);
+              if (!known.has(next)) throw fail(4902, `Unrecognized chain ID "${params[0].chainId}". Try adding the chain using wallet_addEthereumChain first.`);
+              activate(next);
               return null;
+            }
+            case 'wallet_addEthereumChain': {
+              const next = Number(params[0].chainId);
+              if (!params[0].rpcUrls?.length) throw fail(-32602, 'Expected an array with at least one valid string HTTPS url \'rpcUrls\'');
+              known.add(next);
+              activate(next); // MetaMask offers to switch right after adding
+              return null;
+            }
             case 'wallet_requestPermissions':
             case 'wallet_getPermissions':
               return [{ parentCapability: 'eth_accounts' }];
             case 'eth_sendTransaction':
-            case 'eth_signTypedData_v4':
+              // The test signer signs for the app's chain; on any other network this would be a real bug
+              if (active !== chainId) throw fail(-32603, `Test wallet is on chain ${active}: the app sent a transaction without switching to ${chainId}`);
+              return window.__testWalletSign(method, params);
+            case 'eth_signTypedData_v4': {
+              const domainChain = JSON.parse(params[1]).domain?.chainId;
+              if (domainChain !== undefined && Number(domainChain) !== active)
+                throw fail(-32603, `Provided chainId "${Number(domainChain)}" must match the active chainId "${active}"`);
+              return window.__testWalletSign(method, params);
+            }
             case 'personal_sign':
               return window.__testWalletSign(method, params);
             default: {
@@ -91,6 +122,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
         },
       };
       window.ethereum = provider;
+      window.__testWalletChain = () => active;
       window.__switchTestAccount = (next) => {
         address = next;
         emit('accountsChanged', [next]);
@@ -106,7 +138,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
       window.addEventListener('eip6963:requestProvider', announce);
       announce();
     },
-    { address: accounts[0].address, rpcUrl, chainId: chain.id },
+    { address: accounts[0].address, rpcUrl, chainId: chain.id, startChainId },
   );
 
   const page = await context.newPage();
@@ -193,22 +225,34 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
 }
 
 /**
- * Connects the test wallet and completes the SIWE sign-in. Works from either state:
- * not connected (connect, then sign) or connected but signed out (sign only).
+ * Connects the test wallet and completes the sign-in (SIWE), from any state: not connected, or connected
+ * but signed out (e.g. after switching accounts). The app asks for the signature by itself; the
+ * "Sign in" button is used only as a fallback, like a user would.
  */
 export async function connectAndSignIn(page) {
-  const signButton = page.getByRole('dialog').getByRole('button', { name: /sign message/i });
-  if (!(await page.getByTestId('rk-account-button').count())) {
-    if (!(await signButton.count())) {
-      await page.getByRole('button', { name: /connect wallet/i }).first().click();
-      const dialog = page.getByRole('dialog');
-      await dialog.waitFor({ timeout: 10000 });
-      const wallet = dialog.getByText(/test wallet|browser wallet|injected/i).first();
-      if (await wallet.count()) await wallet.click();
-    }
-    await signButton.waitFor({ timeout: 30000 });
-    await signButton.click();
+  const connected = (await page.getByTestId('rk-account-button').count()) + (await page.getByRole('button', { name: /wrong network/i }).count());
+  if (!connected) {
+    await page.getByRole('button', { name: /connect wallet/i }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ timeout: 10000 });
+    await dialog.getByText(/test wallet|browser wallet|injected/i).first().click();
+    // Connected: the account button, or RainbowKit's 'Wrong network' button if the wallet stayed elsewhere
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll('button')].some(
+          (b) => b.offsetParent && (b.dataset.testid === 'rk-account-button' || /wrong network/i.test(b.textContent)),
+        ),
+      null,
+      { timeout: 20000 },
+    );
   }
-  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
-  await page.getByTestId('rk-account-button').waitFor({ timeout: 20000 });
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(400);
+    const gate = await page.locator('.gate').count();
+    if (!gate) return;
+    const button = page.getByTestId('sign-in');
+    if ((await button.count()) && (await button.isEnabled())) await button.click().catch(() => {});
+  }
+  throw new Error('Sign-in did not complete');
 }

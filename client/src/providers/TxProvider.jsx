@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { usePublicClient } from 'wagmi'
+import { useConfig, usePublicClient } from 'wagmi'
 import { explorerTxUrl, targetChain } from '../config/chains.js'
 import { api, hasAuthToken } from '../lib/api.js'
 import { friendlyError } from '../lib/errors.js'
+import { ensureChain } from '../lib/wallet.js'
 import { shortAddress } from '../lib/format.js'
 
 // Runs a transaction with a visible status: "confirm in wallet" → "waiting" → "done" / "failed".
@@ -15,6 +16,7 @@ let nextId = 0
 export function TxProvider({ children }) {
   const publicClient = usePublicClient({ chainId: targetChain.id })
   const queryClient = useQueryClient()
+  const config = useConfig()
   const [toasts, setToasts] = useState([])
   const timers = useRef({})
 
@@ -40,6 +42,9 @@ export function TxProvider({ children }) {
       const id = ++nextId
       setToasts((all) => [...all, { id, title, status: 'pending', text: 'Confirm in your wallet…' }])
       try {
+        update(id, { text: `Check your wallet: it should be on ${targetChain.name}…` })
+        await ensureChain(config)
+        update(id, { text: 'Confirm in your wallet…' })
         const hash = await send((text) => update(id, { text }))
         update(id, { text: 'Waiting for the network…', hash })
         const receipt = await publicClient.waitForTransactionReceipt({ hash })
@@ -58,7 +63,7 @@ export function TxProvider({ children }) {
         return null
       }
     },
-    [publicClient, queryClient, update, dismissLater],
+    [config, publicClient, queryClient, update, dismissLater],
   )
 
   return (

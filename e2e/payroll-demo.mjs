@@ -77,7 +77,11 @@ await step('Alice (employer) connects and signs in with her wallet', async () =>
   await nav('Employer');
   await connectAndSignIn(page);
   await byTest('create-company').waitFor({ timeout: 20000 * SLOW });
-  return `Alice = ${alice.address.slice(0, 8)}…, signed in (SIWE, free)`;
+  // Her wallet started on Ethereum (like MetaMask): the app must have moved it to its own network
+  await byTest('wrong-network').waitFor({ state: 'detached', timeout: 20000 * SLOW });
+  const walletChain = await page.evaluate(() => window.__testWalletChain());
+  if (walletChain !== chain.id) throw new Error(`wallet still on chain ${walletChain}`);
+  return `Alice = ${alice.address.slice(0, 8)}…, signed in (SIWE, free), wallet switched from Ethereum to chain ${walletChain}`;
 });
 
 await step('She has 0 gas, so she claims free gas from the faucet', async () => {

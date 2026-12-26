@@ -252,3 +252,16 @@ select option { color: #111; }
 .card { overflow-x: auto; }
 .zama-events { margin-top: 0.75rem; }
 .zama-events summary { cursor: pointer; }
+
+/* Wrong-network banner */
+.network-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 1.5rem;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-bottom: 1px solid var(--accent);
+}
+.network-banner button { padding: 0.35rem 0.85rem; }

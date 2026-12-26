@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WagmiProvider } from 'wagmi'
 import { RainbowKitProvider, darkTheme, lightTheme } from '@rainbow-me/rainbowkit'
 import '@rainbow-me/rainbowkit/styles.css'
-import { targetChain } from './config/chains.js'
 import { wagmiConfig } from './config/wagmi.js'
 import { AuthProvider } from './providers/AuthProvider.jsx'
 import { DecryptProvider } from './providers/DecryptProvider.jsx'
@@ -23,8 +22,9 @@ createRoot(document.getElementById('root')).render(
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
+          {/* No initialChain: forcing the network during connect makes the whole connection fail if the
+              user rejects the network prompt. WalletGuard asks for the switch after sign-in instead. */}
           <RainbowKitProvider
-            initialChain={targetChain}
             theme={{ lightMode: lightTheme(accent), darkMode: darkTheme(accent) }}
           >
             <DecryptProvider>

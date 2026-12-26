@@ -5,6 +5,7 @@ import { targetChain } from '../config/chains.js'
 import { PAYROLL, TOKEN, payrollAbi } from '../config/contracts.js'
 import { decryptHandles } from '../lib/fhevm.js'
 import { friendlyError } from '../lib/errors.js'
+import { ensureChain } from '../lib/wallet.js'
 import { formatDate } from '../lib/format.js'
 import { useAutoReveal, useDecrypt } from '../providers/DecryptProvider.jsx'
 import { Address, Card, DecryptError, Hidden, RequireWallet, RevealButton, Secret, Stat } from '../components/ui.jsx'
@@ -107,6 +108,7 @@ function TryDecrypt({ companyId, employee }) {
   async function attempt() {
     setResult({ status: 'pending' })
     try {
+      await ensureChain(config)
       const walletClient = await getWalletClient(config, { chainId, account: address })
       await decryptHandles({
         publicClient,

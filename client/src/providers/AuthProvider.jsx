@@ -1,11 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { RainbowKitAuthenticationProvider, createAuthenticationAdapter } from '@rainbow-me/rainbowkit'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { createSiweMessage } from 'viem/siwe'
-import { useAccount } from 'wagmi'
+import { useAccount, useConfig } from 'wagmi'
+import { signMessage } from 'wagmi/actions'
 import { api, setAuthToken } from '../lib/api.js'
+import { friendlyError } from '../lib/errors.js'
+import { targetChain } from '../config/chains.js'
 
-// Wallet sign-in (SIWE). RainbowKit shows the "Sign message" step right after connecting.
-// The signature is free (no transaction). The server returns a session token, kept per address.
+// Wallet sign-in (SIWE): one free signature, no transaction. The server returns a session token,
+// kept per address so switching back to an account doesn't ask again.
+//
+// Done here rather than with RainbowKit's built-in sign-in step, because that step only works once the
+// wallet is already on one of the app's networks, and MetaMask starts on Ethereum. Signing a message
+// works on any network, so the order is: connect → sign in → switch network (see WalletGuard).
+//
+// status: 'loading' (checking a saved session) | 'unauthenticated' | 'signing' | 'authenticated'
 
 const STORAGE_KEY = 'payveil.sessions'
 const AuthContext = createContext({ status: 'unauthenticated' })
@@ -25,17 +33,24 @@ function saveSession(address, session) {
 }
 
 export function AuthProvider({ children }) {
+  const config = useConfig()
   const { address, status: connection } = useAccount()
-  const [status, setStatus] = useState('loading')
+  // The status belongs to one account: right after a switch, the new account is never seen as signed in
+  const [auth, setAuth] = useState({ owner: null, status: 'loading' })
+  const owner = address?.toLowerCase() ?? null
+  const status = auth.owner === owner ? auth.status : 'loading'
+  const [error, setError] = useState(null)
+  const current = useRef(address)
+  current.current = address
+  const setStatus = useCallback((next, who = owner) => setAuth({ owner: who, status: next }), [owner])
 
   // When the account changes, reuse its saved session if the server still accepts it
   useEffect(() => {
     let cancelled = false
+    setError(null)
     if (!address) {
       setAuthToken(null)
-      // Only 'reconnecting' (page load with a remembered wallet) may show loading. During a fresh
-      // connect it must stay 'unauthenticated': a status change closes RainbowKit's sign-in modal.
-      setStatus(connection === 'reconnecting' ? 'loading' : 'unauthenticated')
+      setStatus(connection === 'reconnecting' || connection === 'connecting' ? 'loading' : 'unauthenticated')
       return
     }
     const saved = loadSessions()[address.toLowerCase()]
@@ -62,52 +77,49 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true
     }
-  }, [address, connection])
+  }, [address, connection, setStatus])
 
-  const adapter = useMemo(
-    () =>
-      createAuthenticationAdapter({
-        getNonce: async () => (await api.nonce()).nonce,
-        createMessage: ({ nonce, address: signer, chainId }) =>
-          createSiweMessage({
-            domain: window.location.host,
-            address: signer,
-            statement: 'Sign in to PayVeil. This is free and does not send a transaction.',
-            uri: window.location.origin,
-            version: '1',
-            chainId,
-            nonce,
-          }),
-        verify: async ({ message, signature }) => {
-          try {
-            const session = await api.verify(message, signature)
-            saveSession(session.address, session)
-            setAuthToken(session.token)
-            setStatus('authenticated')
-            return true
-          } catch {
-            return false
-          }
-        },
-        signOut: async () => {
-          if (address) saveSession(address, null)
-          setAuthToken(null)
-          setStatus('unauthenticated')
-        },
-      }),
-    [address],
-  )
+  const signIn = useCallback(async () => {
+    const signer = address
+    if (!signer) return false
+    setError(null)
+    setStatus('signing')
+    try {
+      const { nonce } = await api.nonce()
+      const message = createSiweMessage({
+        domain: window.location.host,
+        address: signer,
+        statement: 'Sign in to PayVeil. This is free and does not send a transaction.',
+        uri: window.location.origin,
+        version: '1',
+        chainId: targetChain.id, // the app's network, whatever network the wallet is on right now
+        nonce,
+      })
+      const signature = await signMessage(config, { account: signer, message })
+      const session = await api.verify(message, signature)
+      if (current.current !== signer) return false // account switched while signing
+      saveSession(session.address, session)
+      setAuthToken(session.token)
+      setStatus('authenticated')
+      return true
+    } catch (e) {
+      if (current.current !== signer) return false
+      setError(friendlyError(e))
+      setStatus('unauthenticated')
+      return false
+    }
+  }, [address, config, setStatus])
 
-  return (
-    <AuthContext.Provider value={{ status }}>
-      <RainbowKitAuthenticationProvider adapter={adapter} status={status}>
-        {children}
-      </RainbowKitAuthenticationProvider>
-    </AuthContext.Provider>
-  )
+  const signOut = useCallback(() => {
+    if (address) saveSession(address, null)
+    setAuthToken(null)
+    setStatus('unauthenticated')
+  }, [address, setStatus])
+
+  return <AuthContext.Provider value={{ status, error, signIn, signOut }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
-  const { status } = useContext(AuthContext)
-  return { status, signedIn: status === 'authenticated' }
+  const ctx = useContext(AuthContext)
+  return { ...ctx, signedIn: ctx.status === 'authenticated' }
 }

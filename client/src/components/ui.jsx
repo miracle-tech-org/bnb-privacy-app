@@ -112,22 +112,37 @@ export function DecryptError() {
 /** Shows children only with a connected, signed-in wallet on a chain where the contracts exist. */
 export function RequireWallet({ role, children }) {
   const { isConnected } = useAccount()
-  const { status } = useAuth()
+  const { status, error, signIn } = useAuth()
   if (!isDeployed)
     return (
       <Card title="Contracts not deployed">
         <p>No contract addresses for this network. Deploy first (see README), then run npm run sync-abi.</p>
       </Card>
     )
-  if (!isConnected || status !== 'authenticated')
-    return (
-      <div className="gate">
-        <h1>{role}</h1>
-        <p className="muted">
-          {isConnected ? 'Sign the sign-in message in your wallet to continue (free, no transaction).' : 'Connect your wallet to continue.'}
-        </p>
-        <ConnectButton />
-      </div>
-    )
-  return children
+  if (status === 'authenticated') return children
+  return (
+    <div className="gate">
+      <h1>{role}</h1>
+      {!isConnected ? (
+        <>
+          <p className="muted">Connect your wallet to continue.</p>
+          <ConnectButton />
+        </>
+      ) : status === 'loading' ? (
+        <p className="muted">Checking your session…</p>
+      ) : (
+        <>
+          <p className="muted">
+            {status === 'signing'
+              ? 'Check your wallet: sign the message to sign in. It is free and sends no transaction.'
+              : 'Sign in with your wallet to continue. It is one free signature, no transaction.'}
+          </p>
+          <button onClick={signIn} disabled={status === 'signing'} data-testid="sign-in">
+            {status === 'signing' ? 'Waiting for your wallet…' : 'Sign in'}
+          </button>
+          {error && <p className="error small">{error}</p>}
+        </>
+      )}
+    </div>
+  )
 }
