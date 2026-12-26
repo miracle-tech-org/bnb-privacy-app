@@ -46,7 +46,7 @@ async function signIn(account) {
     nonce: body.nonce,
     uri: 'http://localhost:3000',
     version: '1',
-    statement: 'Sign in to PayVeil',
+    statement: 'Sign in to BNB Privacy',
   });
   const signature = await account.signMessage({ message });
   return api('/auth/verify', { method: 'POST', body: { message, signature } });
@@ -106,6 +106,9 @@ describe('API', { skip: !PAYROLL && 'deploy contracts to the local chain first' 
     const { body } = await signIn(privateKeyToAccount(generatePrivateKey()));
     const tampered = body.token.replace(/^0x[0-9a-f]{4}/, '0x0000');
     assert.equal((await api('/users/me', { method: 'PUT', token: tampered, body: { displayName: 'x' } })).status, 401);
+    const empty = await api('/users/me', { token: body.token });
+    assert.equal(empty.status, 200);
+    assert.equal(empty.body.displayName, '');
     const ok = await api('/users/me', { method: 'PUT', token: body.token, body: { displayName: 'Alice' } });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.displayName, 'Alice');
@@ -134,5 +137,17 @@ describe('API', { skip: !PAYROLL && 'deploy contracts to the local chain first' 
     assert.equal((await api('/transactions', { method: 'POST', token: stranger, body: { txHash: hash, action: 'create-company' } })).status, 403);
     assert.equal((await api('/transactions', { method: 'POST', token: owner, body: { txHash: hash, action: 'create-company' } })).status, 201);
     assert.equal((await api('/transactions', { method: 'POST', token: owner, body: { txHash: `0x${'1'.repeat(64)}`, action: 'claim' } })).status, 400);
+  });
+  it('indexes payroll events and serves them, validating input', async () => {
+    const { syncEvents } = await import('../src/services/events.service.js');
+    await syncEvents();
+    const runs = await api('/companies/1/runs');
+    assert.equal(runs.status, 200);
+    assert.ok(Array.isArray(runs.body));
+    const pays = await api(`/companies/1/payments?employee=${funder.address}`);
+    assert.equal(pays.status, 200);
+    assert.ok(Array.isArray(pays.body));
+    assert.equal((await api('/companies/abc/runs')).status, 400);
+    assert.equal((await api('/companies/1/payments?employee=nope')).status, 400);
   });
 });

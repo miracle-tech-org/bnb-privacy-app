@@ -2,7 +2,7 @@
   "name": "bnb-privacy-hackathon",
   "version": "0.1.0",
   "private": true,
-  "description": "PayVeil: confidential payroll on BNB Chain with Zama FHE (MERN + Solidity)",
+  "description": "BNB Privacy: confidential payroll on BNB Chain with Zama FHE (MERN + Solidity)",
   "type": "module",
   "engines": {
     "node": ">=22.23.4"
@@ -23,7 +23,8 @@
     "e2e:bsc": "node e2e/payroll-demo.mjs --chain 97",
     "contracts:verify:testnet": "npm run verify:bscTestnet --prefix contracts",
     "e2e:payroll": "node e2e/payroll-demo.mjs",
-    "e2e:network": "node e2e/wallet-network.mjs"
+    "e2e:network": "node e2e/wallet-network.mjs",
+    "e2e:decrypt": "node e2e/decrypt-ux.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

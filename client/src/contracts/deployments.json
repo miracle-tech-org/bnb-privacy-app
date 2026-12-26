@@ -1,4 +1,9 @@
 {
+  "97": {
+    "ConfidentialToken": "0xF77F0aB9C447663A9141fF64f738bcc5999E17F7",
+    "ConfidentialPayroll": "0xc6a824e1896C6c13FF2eA847AD894a0EfEdd010E",
+    "fromBlock": 149987515
+  },
   "31337": {
     "ConfidentialToken": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
     "ConfidentialPayroll": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",

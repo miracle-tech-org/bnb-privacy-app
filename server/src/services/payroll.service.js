@@ -1,24 +1,32 @@
 // Read-only on-chain checks against ConfidentialPayroll.
 // Addresses come from src/contracts/deployments.json (written by `npm run sync-abi` at the repo root),
 // or from PAYROLL_ADDRESS to override.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { getAddress } from 'viem';
 import { env } from '../config/env.js';
 import { publicClient } from './chain.js';
 
-function loadPayrollAddress() {
+// Re-read when the file changes, so a redeploy (e.g. after restarting the local chain) is picked up
+// without restarting the API.
+const deploymentsFile = new URL('../contracts/deployments.json', import.meta.url);
+let cached = { mtime: -1, address: undefined };
+
+export function getPayrollAddress() {
   if (env.payrollAddress) return getAddress(env.payrollAddress);
   try {
-    const all = JSON.parse(readFileSync(new URL('../contracts/deployments.json', import.meta.url), 'utf8'));
-    const address = all[String(env.chainId)]?.ConfidentialPayroll;
-    return address ? getAddress(address) : undefined;
+    const mtime = statSync(deploymentsFile).mtimeMs;
+    if (mtime !== cached.mtime) {
+      const all = JSON.parse(readFileSync(deploymentsFile, 'utf8'));
+      const address = all[String(env.chainId)]?.ConfidentialPayroll;
+      cached = { mtime, address: address ? getAddress(address) : undefined };
+    }
   } catch {
-    return undefined;
+    cached = { mtime: -1, address: undefined };
   }
+  return cached.address;
 }
 
-export const payrollAddress = loadPayrollAddress();
-if (!payrollAddress) console.warn(`No ConfidentialPayroll address for chain ${env.chainId}: company routes are disabled`);
+if (!getPayrollAddress()) console.warn(`No ConfidentialPayroll address for chain ${env.chainId}: company routes are disabled`);
 
 const abi = [
   {
@@ -46,6 +54,7 @@ const abi = [
 
 /** The company as stored on-chain: the source of truth for who owns it. */
 export async function getCompany(companyId) {
+  const payrollAddress = getPayrollAddress();
   if (!payrollAddress) return null;
   const info = await publicClient.readContract({
     address: payrollAddress,

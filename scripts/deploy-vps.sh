@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and (re)starts PayVeil on the VPS from the code that is checked out. Run from anywhere:
+# Builds and (re)starts BNB Privacy on the VPS from the code that is checked out. Run from anywhere:
 #   bash /var/bnb-privacy-hackathon/scripts/deploy-vps.sh
 #   - installs dependencies, compiles contracts and syncs ABIs + deployed addresses into client and server
 #   - builds the web app and publishes it to $WEB_ROOT (default /var/www/payveil)
@@ -45,7 +45,7 @@ echo "▶ Start or reload API"
 
 port=$(grep -E '^PORT=' server/.env | cut -d= -f2)
 for _ in $(seq 1 15); do
-  if curl -fsS "http://127.0.0.1:${port:-5000}/api/health"; then echo; echo "✔ PayVeil deployed"; exit 0; fi
+  if curl -fsS "http://127.0.0.1:${port:-5000}/api/health"; then echo; echo "✔ BNB Privacy deployed"; exit 0; fi
   sleep 2
 done
 echo "✖ API did not become healthy; see: $PM2 logs payveil-api"

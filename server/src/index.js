@@ -1,6 +1,7 @@
 import { env } from './config/env.js';
 import { connectDb, disconnectDb } from './config/db.js';
 import { createApp } from './app.js';
+import { startEventIndexer } from './services/events.service.js';
 
 // Start listening right away, so /api/health answers even while MongoDB is still connecting
 // (it then reports db: "disconnected" instead of the API looking offline).
@@ -13,6 +14,7 @@ const server = createApp().listen(env.port, env.host, () => {
 async function connectWithRetry(delayMs = 5000) {
   try {
     await connectDb(env.mongodbUri);
+    startEventIndexer();
   } catch (err) {
     console.error(`MongoDB connection failed (${err.message}). Retrying in ${delayMs / 1000}s…`);
     setTimeout(() => connectWithRetry(delayMs), delayMs);

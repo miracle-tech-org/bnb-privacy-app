@@ -1,25 +1,48 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import { Layout } from './components/Layout.jsx'
-import { Home } from './pages/Home.jsx'
-import { Employer } from './pages/Employer.jsx'
-import { Employee } from './pages/Employee.jsx'
-import { Auditor } from './pages/Auditor.jsx'
-import { Wallet } from './pages/Wallet.jsx'
-import { Explorer } from './pages/Explorer.jsx'
+// Import Dependencies
+import { RouterProvider } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { WagmiProvider } from "wagmi";
 
-export default function App() {
+// Local Imports
+import { wagmiConfig } from "configs/wagmi.config";
+import { AuthProvider } from "app/contexts/auth/Provider";
+import { BreakpointProvider } from "app/contexts/breakpoint/Provider";
+import { DecryptProvider } from "app/contexts/decrypt/Provider";
+import { LocaleProvider } from "app/contexts/locale/Provider";
+import { SidebarProvider } from "app/contexts/sidebar/Provider";
+import { ThemeProvider } from "app/contexts/theme/Provider";
+import { TxProvider } from "app/contexts/tx/Provider";
+import { WalletThemeProvider } from "components/template/WalletThemeProvider";
+import router from "app/router/router";
+
+// ----------------------------------------------------------------------
+
+const queryClient = new QueryClient();
+
+function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Home />} />
-        <Route path="employer" element={<Employer />} />
-        <Route path="employee" element={<Employee />} />
-        <Route path="auditor" element={<Auditor />} />
-        <Route path="wallet" element={<Wallet />} />
-        <Route path="explorer" element={<Explorer />} />
-        <Route path="dashboard" element={<Navigate to="/wallet" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
-  )
+    <WagmiProvider config={wagmiConfig}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <WalletThemeProvider>
+            <AuthProvider>
+              <DecryptProvider>
+                <TxProvider>
+                  <LocaleProvider>
+                    <BreakpointProvider>
+                      <SidebarProvider>
+                        <RouterProvider router={router} />
+                      </SidebarProvider>
+                    </BreakpointProvider>
+                  </LocaleProvider>
+                </TxProvider>
+              </DecryptProvider>
+            </AuthProvider>
+          </WalletThemeProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </WagmiProvider>
+  );
 }
+
+export default App;

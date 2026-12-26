@@ -54,18 +54,26 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
       let approved = false; // like a real wallet: no accounts until the user approves
       let active = startChainId; // the network the wallet is on
       const known = new Set([1, startChainId]); // networks the wallet knows (MetaMask: Ethereum + added ones)
+      // Like MetaMask: for a moment after a connect or network switch, signature requests are refused with
+      // 4100 "not authorized" even though the permission is granted. The app must ride this out.
+      let settlingUntil = 0;
+      const settle = () => (settlingUntil = Date.now() + 400);
+      const settling = () => Date.now() < settlingUntil;
+      const notAuthorized = () => fail(4100, 'The requested account and/or method has not been authorized by the user.');
       const hex = (n) => '0x' + n.toString(16);
       const emit = (event, data) => (listeners[event] ?? []).forEach((fn) => fn(data));
       const fail = (code, message) => Object.assign(new Error(message), { code });
       const activate = (next) => {
         if (next === active) return;
         active = next;
+        settle();
         emit('chainChanged', hex(next));
       };
       const provider = {
         async request({ method, params }) {
           switch (method) {
             case 'eth_requestAccounts':
+              if (!approved) settle();
               approved = true;
               return [address];
             case 'eth_accounts':
@@ -95,12 +103,14 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
               if (active !== chainId) throw fail(-32603, `Test wallet is on chain ${active}: the app sent a transaction without switching to ${chainId}`);
               return window.__testWalletSign(method, params);
             case 'eth_signTypedData_v4': {
+              if (settling()) throw notAuthorized();
               const domainChain = JSON.parse(params[1]).domain?.chainId;
               if (domainChain !== undefined && Number(domainChain) !== active)
                 throw fail(-32603, `Provided chainId "${Number(domainChain)}" must match the active chainId "${active}"`);
               return window.__testWalletSign(method, params);
             }
             case 'personal_sign':
+              if (settling()) throw notAuthorized();
               return window.__testWalletSign(method, params);
             default: {
               const res = await fetch(rpcUrl, {
@@ -181,7 +191,7 @@ export async function startDemo({ name, rpcUrl, accounts, outDir, chain = hardha
     } catch (err) {
       await page.screenshot({ path: file('-FAILED') }).catch(() => {});
       results.push({ step: label, ok: false, detail: err.message.split('\n')[0] });
-      console.log(`FAIL  ${label} → ${err.message.split('\n')[0]}`);
+      console.log(`FAIL  ${label} → ${err.message.split('\n').slice(0, 8).join('\n      ')}`);
     }
   }
 
@@ -252,7 +262,7 @@ export async function connectAndSignIn(page) {
     const gate = await page.locator('.gate').count();
     if (!gate) return;
     const button = page.getByTestId('sign-in');
-    if ((await button.count()) && (await button.isEnabled())) await button.click().catch(() => {});
+    if ((await button.count()) && (await button.isEnabled({ timeout: 500 }).catch(() => false))) await button.click({ timeout: 1000 }).catch(() => {});
   }
   throw new Error('Sign-in did not complete');
 }

@@ -13,6 +13,12 @@ export async function getUser(req, res) {
   res.json(user);
 }
 
+/** The signed-in wallet's own profile; an empty one until it saves a display name. */
+export async function getMe(req, res) {
+  const user = await User.findOne({ walletAddress: req.wallet }).select('walletAddress displayName');
+  res.json(user ?? { walletAddress: req.wallet, displayName: '' });
+}
+
 /** Saves the signed-in wallet's own public profile (display name). */
 export async function upsertMe(req, res) {
   const user = await User.findOneAndUpdate(

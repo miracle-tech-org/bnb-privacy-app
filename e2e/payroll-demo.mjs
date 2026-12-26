@@ -43,7 +43,7 @@ const { page, step, switchAccount, finish } = await startDemo({
 
 const byTest = (id) => page.getByTestId(id);
 const text = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ').trim();
-const nav = (name) => page.getByRole('banner').getByRole('link', { name, exact: true }).click();
+const nav = (name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true }).click();
 // The page toasts every transaction; wait until the latest one succeeds (or fail on an error toast)
 async function txDone(title) {
   const toast = byTest('toast').filter({ hasText: title }).last();
@@ -66,7 +66,7 @@ async function reveal(label) {
 
 await page.goto(APP_URL);
 
-await step('PayVeil landing page: who can see what', async () => {
+await step('BNB Privacy landing page: who can see what', async () => {
   await page.getByText(/API:\s*online/).waitFor({ timeout: 20000 * SLOW });
   await page.locator('.matrix').scrollIntoViewIfNeeded();
   return 'roles + privacy matrix';
@@ -115,8 +115,10 @@ await step('She authorizes the payroll contract to pay from her treasury', async
 });
 
 async function addEmployee(account, name, role, salary) {
+  // The form opens in a modal from the employees table toolbar
+  await byTest('employees').getByRole('button', { name: 'Add employee' }).click();
   const form = byTest('add-employee');
-  await form.scrollIntoViewIfNeeded();
+  await form.waitFor();
   await form.getByPlaceholder(/Wallet address/).fill(account.address);
   await form.getByPlaceholder(/Name/).fill(name);
   await form.getByPlaceholder(/Role/).fill(role);
@@ -124,6 +126,7 @@ async function addEmployee(account, name, role, salary) {
   await page.waitForTimeout(500);
   await form.getByRole('button', { name: /Add with encrypted salary/ }).click();
   await txDone(`Add ${name}`);
+  await form.waitFor({ state: 'detached', timeout: 10000 });
   await byTest('employees').getByText(name).waitFor({ timeout: 20000 * SLOW });
 }
 

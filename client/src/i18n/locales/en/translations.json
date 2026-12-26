@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "dashboards": {
+      "dashboards": "Dashboards",
+      "home": "Home",
+      "wallet": "Wallet",
+      "explorer": "Explorer"
+    },
+    "payroll": {
+      "payroll": "Payroll",
+      "employer": "Employer",
+      "employee": "My pay",
+      "auditor": "Audit"
+    },
+    "settings": {
+      "settings": "Settings",
+      "general": "General",
+      "appearance": "Appearance"
+    }
+  }
+}

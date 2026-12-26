@@ -40,10 +40,11 @@ async function claimGas() {
   return text(gasPanel().locator('div').first());
 }
 async function send(to, amount) {
-  await tokenPanel().getByPlaceholder(/Recipient/).fill(to);
-  await tokenPanel().getByPlaceholder(/Amount/).fill(amount);
+  const panel = page.getByTestId('send-panel');
+  await panel.getByPlaceholder(/Recipient/).fill(to);
+  await panel.getByPlaceholder(/Amount/).fill(amount);
   await page.waitForTimeout(600);
-  await tokenPanel().getByRole('button', { name: /^Send$/ }).click();
+  await panel.getByRole('button', { name: /^Send$/ }).click();
   await txDone(`Send ${amount} cUSD privately`);
 }
 const decrypt = () => page.getByTestId('reveal-balance').click();
@@ -56,7 +57,7 @@ await step('App is running, API online', async () => {
 });
 
 await step('Alice connects her brand-new wallet and signs in', async () => {
-  await page.getByRole('banner').getByRole('link', { name: 'Wallet', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Wallet', exact: true }).click();
   await connectAndSignIn(page);
   await gasPanel().waitFor({ timeout: 20000 });
   return `Alice = ${alice.address.slice(0, 8)}…`;
@@ -93,7 +94,7 @@ await step('What the public sees: addresses, but the amount is encrypted', async
 
 await step('Transactions are logged by hash only (MongoDB)', async () => {
   const list = page.getByTestId('tx-list');
-  await list.getByText('transfer').waitFor({ timeout: 15000 });
+  await list.getByText('transfer', { exact: true }).waitFor({ timeout: 15000 });
   await list.scrollIntoViewIfNeeded();
   return text(list);
 });

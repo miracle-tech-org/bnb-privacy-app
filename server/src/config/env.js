@@ -23,6 +23,12 @@ export const env = {
   clientOrigins,
   chainId: Number(process.env.CHAIN_ID ?? 97),
   rpcUrl: process.env.RPC_URL || undefined, // falls back to viem's default RPC for CHAIN_ID
+  // RPC for reading contract events (eth_getLogs). BNB Chain's public testnet RPCs refuse it, so chain 97
+  // defaults to PublicNode. LOGS_CHUNK must stay under the provider's block-range cap (PublicNode: 10,000).
+  logsRpcUrl:
+    process.env.LOGS_RPC_URL ||
+    (Number(process.env.CHAIN_ID ?? 97) === 97 ? 'https://bsc-testnet-rpc.publicnode.com' : undefined),
+  logsChunk: Number(process.env.LOGS_CHUNK ?? 5000),
   trustProxy: process.env.TRUST_PROXY === '1',
 
   // Signs session tokens. Required in production; in development a random one is made at startup.

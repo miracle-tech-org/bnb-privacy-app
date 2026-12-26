@@ -42,7 +42,7 @@
     "deploy:localhost": "hardhat ignition deploy --network localhost --reset ignition/modules/ConfidentialPayroll.ts",
     "deploy:bscTestnet": "hardhat ignition deploy --network bscTestnet ignition/modules/ConfidentialPayroll.ts",
     "deploy:bsc": "hardhat ignition deploy --network bsc ignition/modules/ConfidentialPayroll.ts",
-    "verify:bscTestnet": "hardhat ignition verify chain-97"
+    "verify:bscTestnet": "hardhat ignition verify --network bscTestnet chain-97"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

@@ -1,0 +1,104 @@
+# CI: every push and pull request runs the contract tests, lints and builds the web app, and runs the
+# API tests against MongoDB plus a local Hardhat chain.
+# CD: a push to master that passes CI is deployed to the VPS over SSH (or run it by hand: Actions → CI/CD → Run).
+#
+# Repository secrets used by the deploy job (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST          server IP or hostname
+#   DEPLOY_USER          SSH user that owns the app
+#   DEPLOY_SSH_KEY       private key whose public half is bound to /usr/local/bin/payveil-deploy on the server
+#   DEPLOY_KNOWN_HOSTS   the server's host key line(s) (ssh-keyscan output), so the connection is verified
+name: CI/CD
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mongo:
+        image: mongo:8
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            contracts/package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix contracts --no-audit --no-fund
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix client --no-audit --no-fund
+
+      - name: Contract tests
+        run: npm test --prefix contracts
+
+      - name: Lint web app
+        run: npm run lint --prefix client
+
+      - name: Build (contracts, ABIs, web app)
+        run: npm run build
+        env:
+          VITE_CHAIN_ID: '97'
+
+      - name: API tests (local chain + MongoDB)
+        run: |
+          npm run chain > chain.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs -X POST -H 'content-type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null && break
+            sleep 2
+          done
+          npm run contracts:deploy:local
+          npm test --prefix server
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/payveil-ci
+
+      - name: Chain log
+        if: failure()
+        run: tail -100 chain.log || true
+
+  deploy:
+    name: Deploy to VPS
+    needs: test
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy ${{ github.sha }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # The server's forced command runs the deploy; the only thing we send is the commit to deploy
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"   # fails unless the API reports healthy
